@@ -24,6 +24,7 @@
 
 #include "app/app.h"
 #include "core/input.h"
+#include "common/perf_stats.h"
 #include "core/log.h"
 #include "image_symbols.h"
 #include "kernel/kernel.h"
@@ -123,7 +124,8 @@ int main(int argc, char** argv) {
 
     logx::Init((app::ExeDir() / "logs").string(), app::kGame.log);
     LOGI("black: %s, log %s", game.c_str(), g_sockets ? "over nxlink" : "to the debug output");
-    platform::ReportClocks();
+    const bool stats = perfstats::Enabled();
+    if (stats) platform::ReportClocks();
 #ifdef B3_ROI_BUILD
     if (const char* b = std::getenv("B3_BENCH_HOT"); b && *b == '1' && !game::BenchHotCandidates()) return 1;
 #endif
@@ -162,7 +164,7 @@ int main(int argc, char** argv) {
     while (appletMainLoop()) {
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
         logx::Flush();
-        if (std::chrono::steady_clock::now() >= next_clocks) {
+        if (stats && std::chrono::steady_clock::now() >= next_clocks) {
             platform::ReportClocks();
             next_clocks = std::chrono::steady_clock::now() + std::chrono::seconds(2);
         }

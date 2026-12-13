@@ -29,6 +29,7 @@
 #include <vector>
 
 #include "core/diag.h"
+#include "common/perf_stats.h"
 #include "core/log.h"
 #include "d3d/const_dirty.h"
 #include "d3d/gpu_frame.h"
@@ -182,6 +183,8 @@ uint64_t Ns(Clock::time_point t) {
 }
 
 class Threaded final : public Backend {
+    const bool stats_ = perfstats::Enabled();
+
 public:
     explicit Threaded(std::unique_ptr<Backend> inner) : inner_(std::move(inner)), ranges_(StateRanges()), fixed_(FixedRanges()) {
         ring_ = mem::AllocSystem(kHeaderRing, 64);
@@ -202,10 +205,12 @@ public:
     bool Init(uint32_t width, uint32_t height) override { return inner_->Init(width, height); }
 
     void Draw(const State& s, uint32_t prim, uint32_t start, uint32_t count, const uint8_t* indices) override {
-        auto t = Clock::now();
+        auto t = stats_ ? Clock::now() : Clock::time_point{};
         SendState(s, true);
-        state_ns_ += Ns(t);
-        draws_++;
+        if (stats_) {
+            state_ns_ += Ns(t);
+            draws_++;
+        }
         Cmd c{Op::Draw};
         c.a = prim;
         c.b = start;
@@ -213,7 +218,7 @@ public:
         if (indices) {
             c.d = 1;
             c.data = Put(indices, size_t(count) * 2);
-            index_bytes_ += size_t(count) * 2;
+            if (stats_) index_bytes_ += size_t(count) * 2;
         }
         cur_->cmds.push_back(c);
         for (uint32_t tex : s.textures) Use(tex);
@@ -223,14 +228,16 @@ public:
         Use(s.zs.header);
         Written(s.rt);
         if (cur_->cmds.size() >= kBatchCommands) Submit();
-        uint64_t ns = Ns(t);
-        g_perf_capture_ns += ns;
-        draw_ns_ += ns;
+        if (stats_) {
+            uint64_t ns = Ns(t);
+            g_perf_capture_ns += ns;
+            draw_ns_ += ns;
+        }
     }
 
     void Clear(const State& s, uint32_t count, const uint8_t* rects, uint32_t flags, uint32_t color, float z,
                uint32_t stencil) override {
-        auto t = Clock::now();
+        auto t = stats_ ? Clock::now() : Clock::time_point{};
         SendState(s);
         Cmd c{Op::Clear};
         c.a = count;
@@ -246,13 +253,13 @@ public:
         Use(s.rt.header);
         Use(s.zs.header);
         if (flags & kClearTarget) Written(s.rt);
-        g_perf_capture_ns += Ns(t);
+        if (stats_) g_perf_capture_ns += Ns(t);
     }
 
     // rects and points are taken now; the copy itself, CPU or GPU, runs in order like the console's
     void Copy(const Surface& src, const Surface& dst, uint32_t count, uint32_t src_rects,
               uint32_t dst_points) override {
-        auto t = Clock::now();
+        auto t = stats_ ? Clock::now() : Clock::time_point{};
         Cmd c{Op::Copy};
         c.a = count;
         c.b = count && src_rects ? Scratch(kernel::HostPtr(src_rects), count * 16) : 0;
@@ -265,11 +272,11 @@ public:
         Use(src.header);
         Use(dst.header);
         Written(dst);
-        g_perf_capture_ns += Ns(t);
+        if (stats_) g_perf_capture_ns += Ns(t);
     }
 
     void Present(const Surface& front) override {
-        auto t = Clock::now();
+        auto t = stats_ ? Clock::now() : Clock::time_point{};
         Cmd c{Op::Present};
         c.s1 = front;
         c.s1.header = Header(front.header);
@@ -286,7 +293,7 @@ public:
             draws_ = draw_ns_ = state_ns_ = header_copies_ = index_bytes_ = 0;
         }
         uint64_t id = Submit();
-        g_perf_capture_ns += Ns(t);
+        if (stats_) g_perf_capture_ns += Ns(t);
         // the title records one frame while the one before it draws
         Wait(last_present_, WaitFor::Frame, nullptr);
         last_present_ = id;
@@ -420,7 +427,7 @@ private:
         // only surfaces the GPU wrote since the last read-back hold anything newer than guest memory
         last_written_ = ~0u;
         if (!written_.erase(data)) return;
-        (late ? g_perf_sync_late : g_perf_sync_block)++;
+        if (stats_) (late ? g_perf_sync_late : g_perf_sync_block)++;
         if (diag::Perf() && logged_.insert(uint64_t(data) << 1 | (late ? 1 : 0)).second) {
             const char* why = late ? "a NOOVERWRITE lock without a finished copy" : "a lock / BlockOnResource";
             LOGI("render thread: read-back of %08X for %s", data, why);
@@ -459,7 +466,7 @@ private:
         r = {header, &c};
         if (c.made && SameHeader(c.bytes, now) && ring_pos_ - c.made < kHeaderRing / 2) return c.at;
         c.at = Scratch(now, kHeaderBytes);
-        header_copies_++;
+        if (stats_) header_copies_++;
         c.made = ring_pos_;
         std::memcpy(c.bytes, now, kHeaderBytes);
         return c.at;
@@ -587,11 +594,12 @@ private:
     void Wait(uint64_t id, WaitFor kind, const char* why) {
         if (!id || done_.load() >= id) return;
         if (id >= cur_->id) id = Submit();
-        auto t = Clock::now();
+        auto t = stats_ ? Clock::now() : Clock::time_point{};
         {
             std::unique_lock lock(m_);
             done_cv_.wait(lock, [&] { return done_.load() >= id; });
         }
+        if (!stats_) return;
         uint64_t ns = Ns(t);
         g_perf_wait_ns += ns;
         g_perf_wait_kind_ns[size_t(kind)] += ns;

@@ -28,7 +28,8 @@ You can put lines of the form `NAME=value` in `sdmc:/switch/burnout3/env.txt`. W
 
 | Option | Effect |
 | --- | --- |
-| `B3_PERF_DIAG=1` | Frame time, GPU time and fps log |
+| `XBE_PERF_STATS=1` | Enable periodic frame, GPU, audio and clock reports. Off by default. |
+| `B3_PERF_DIAG=1` | Enable the same reports plus detailed draw capture statistics |
 | `B3_PROF=1` | Sampling profiler of the game thread. Function names come from the symbol table built into the NRO |
 | `B3_RENDER_DIAG=1` | Per-pass GPU times and render diagnostics |
 | `B3_DRAW_DUMP=1` | `B3_RENDER_DIAG` plus a dump of one frame's draws every ten seconds (large; can stall a slow `nxlink` link) |
@@ -64,7 +65,7 @@ The image never contains the game: `default.xbe` is read from your `assets/` fol
 Copy the NRO and the game folders to the SD card as described in [Installing](#installing). For quick testing, you can also send the NRO over the network: open the Homebrew Menu, press **Y** for the netloader, then run
 
 ```sh
-$DEVKITPRO/tools/bin/nxlink -a <switch-ip> -s out/switch-deko/burnout3.nro B3_PERF_DIAG=1
+$DEVKITPRO/tools/bin/nxlink -a <switch-ip> -s out/switch-deko/burnout3.nro XBE_PERF_STATS=1
 ```
 
 The game files still need to be on the SD card. `-s` prints the game's log in your terminal.
