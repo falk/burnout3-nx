@@ -1,13 +1,13 @@
 #!/bin/bash
 # build.sh: burnout3.nro, the game drawn with deko3d (switch/deko3d), the Switch build to play
-#   -s SDK folder (default ../XboxXBE-Recomp)   -g generated code of default.xbe   -o out folder (default out/switch-deko)
+#   -s SDK folder (default pinned fork)   -g generated code of default.xbe   -o out folder (default out/switch-deko)
 #   PROF=0: without the console profiler (in by default, idle unless B3_PROF=1 is passed)
 #   RENDER_THREAD=1: the renderer on a thread of its own (src/d3d/render_thread.cpp), else on the title's D3D thread
 # The headless build (build-headless.sh, null renderer) is the same program but this folder's renderer: generated code
 # with clang, host code with devkitA64's GCC, linked by devkitA64 with libnx, deko3d and UAM (build-uam.sh first).
 set -e
 REPO=$(cd "$(dirname "$0")/.." && pwd)
-SDK=$REPO/../XboxXBE-Recomp; OUT=$REPO/out/switch-deko; GEN=$REPO/generated/game
+SDK=""; OUT=$REPO/out/switch-deko; GEN=$REPO/generated/game
 while getopts s:g:o: opt; do
     case $opt in s) SDK=$OPTARG ;; g) GEN=$OPTARG ;; o) OUT=$OPTARG ;; *) sed -n 2,5p "$0"; exit 2 ;; esac
 done
@@ -15,6 +15,10 @@ done
 : "${DEVKITPRO:?devkitPro is needed}"
 UAM=${UAM:-$REPO/out/switch-deko/uam}
 [ -f "$UAM/libuam.a" ] || { echo "no $UAM/libuam.a: run switch/build-uam.sh"; exit 1; }
+if [ -z "$SDK" ]; then
+    SDK=$(cat "$REPO/out/switch/tools/translated-sdk-dir" 2>/dev/null) || SDK=
+    [ -f "$SDK/runtime/cpu/x86_ops.h" ] || { echo "Run switch/recomp.sh first or pass -s SDK" >&2; exit 1; }
+fi
 SDK=$(realpath "$SDK"); GEN=$(realpath "$GEN"); mkdir -p "$OUT/gen"; OUT=$(realpath "$OUT")
 A64=$DEVKITPRO/devkitA64; NX=$DEVKITPRO/libnx; H=$SDK/harness; RT=$SDK/runtime; SW=$REPO/switch/headless; DK=$REPO/switch/deko3d
 GCCVER=$("$A64/bin/aarch64-none-elf-gcc" -dumpversion)
@@ -51,7 +55,7 @@ ls "$GEN"/x86_recomp.*.cpp "$GEN"/x86_func_mapping.cpp | xargs -P "$JOBS" -I{} s
     $CLANG -I"$RT" -I"$GEN" -c {} -o "$o.tmp" && mv "$o.tmp" "$o"'
 
 # host code: the headless build's sources with this renderer for the null one
-SRC="$(ls "$RT"/*/*.cpp | grep -Ev '/runtime/app/|/core/input.cpp|/gpu/(d3d12|render_thread).cpp|/audio/xaudio2.cpp|/xdk/(d3d8|dsound).cpp')
+SRC="$(ls "$RT"/*/*.cpp | grep -Ev '/runtime/app/|/core/input.cpp|/gpu/(backend_common|d3d11|d3d12|render_thread|spirv|texturedumper|vulkan|vulkan_api).cpp|/audio/xaudio2.cpp|/xdk/(d3d8|dsound).cpp')
      $RT/app/game_files.cpp
      $(ls "$REPO"/src/*/*.cpp | grep -Ev '/src/(audio/xaudio2|d3d/d3d12|common/(monitor|cursor|mouse_keyboard|gyro|focus_pause|menu|game_files)).cpp' |
        { [ "$RTHREAD" = 1 ] && cat || grep -v /src/d3d/render_thread.cpp; })

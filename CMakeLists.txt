@@ -6,18 +6,10 @@ project(game LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# the SDK: sdk/ here, two folders up inside the SDK's templates, a checkout beside this repository, else downloaded
-if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/sdk/cmake/XbeRecomp.cmake)
-    set(SDK ${CMAKE_CURRENT_SOURCE_DIR}/sdk)
-elseif(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/../../cmake/XbeRecomp.cmake)
-    set(SDK ${CMAKE_CURRENT_SOURCE_DIR}/../..)
-elseif(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/../XboxXBE-Recomp/cmake/XbeRecomp.cmake)
-    set(SDK ${CMAKE_CURRENT_SOURCE_DIR}/../XboxXBE-Recomp)
-else()
-    include(FetchContent)
-    FetchContent_Declare(xbe_sdk GIT_REPOSITORY https://github.com/falk/XboxXBERecomp.git GIT_TAG cfd5e331fe1c78db940bb161bd857996989ef982)
-    FetchContent_MakeAvailable(xbe_sdk)
-    set(SDK ${xbe_sdk_SOURCE_DIR})
+# An explicit -DSDK=/path/to/checkout overrides the shared pin.
+if(NOT SDK)
+    include(switch/tools/recompiler.cmake)
+    set(SDK "${xbe_sdk_SOURCE_DIR}")
 endif()
 include(${SDK}/cmake/XbeRecomp.cmake)
 

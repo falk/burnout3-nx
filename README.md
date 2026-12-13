@@ -4,6 +4,8 @@ An unofficial Nintendo Switch port of the original Xbox version of **Burnout 3: 
 
 It is built on [Xbox XBE Recomp](https://github.com/TGP482/XboxXBE-Recomp), the same way as the [BLACK Switch port](https://github.com/falk/black-nx): the game's x86 code is translated to C++ ahead of time, the Xbox kernel, XDK and Direct3D 8 are provided by the runtime, and the NV2A draw state goes to the Switch GPU through deko3d.
 
+The Switch build uses [falk/XboxXBERecomp](https://github.com/falk/XboxXBERecomp) at the commit in `switch/tools/recompiler.cmake`. Run `switch/recomp.sh` again after changing the pin.
+
 > [!NOTE]
 > This project does not include any game files. You need the files from your own legally acquired copy of the game, the **USA** release (`default.xbe` sha256 `9f497acd…`).
 

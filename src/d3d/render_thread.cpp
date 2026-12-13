@@ -258,7 +258,7 @@ public:
 
     // rects and points are taken now; the copy itself, CPU or GPU, runs in order like the console's
     void Copy(const Surface& src, const Surface& dst, uint32_t count, uint32_t src_rects,
-              uint32_t dst_points) override {
+              uint32_t dst_points, float, float) override {
         auto t = stats_ ? Clock::now() : Clock::time_point{};
         Cmd c{Op::Copy};
         c.a = count;
@@ -666,7 +666,7 @@ private:
             }
             case Op::Draw: inner_->Draw(state_, c.a, c.b, c.c, c.d ? data : nullptr); break;
             case Op::Clear: inner_->Clear(state_, c.a, c.size ? data : nullptr, c.b, c.c, c.f, c.d); break;
-            case Op::Copy: inner_->Copy(c.s1, c.s2, c.a, c.b, c.c); break;
+            case Op::Copy: inner_->Copy(c.s1, c.s2, c.a, c.b, c.c, 1.0f, 1.0f); break;
             case Op::Present:
                 inner_->Present(c.s1);
                 presents_run_++;

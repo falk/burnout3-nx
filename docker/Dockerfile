@@ -1,5 +1,5 @@
 # The burnout3-nx build environment: devkitA64 with libnx and deko3d, the host tools, the recompiler SDK at the commit
-# CMakeLists.txt pins, and UAM (the deko3d shader compiler) built as a library. Holds no game code: the game's
+# switch/tools/recompiler.cmake pins, and UAM (the deko3d shader compiler) built as a library. Holds no game code: the game's
 # default.xbe is mounted at run time (docker/build.sh).
 FROM devkitpro/devkita64@sha256:1fc388c3a0d34bd2045a6dadcb1020e069d5f876a187fd705de14b4440c00282
 
